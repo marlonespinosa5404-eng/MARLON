@@ -1,0 +1,162 @@
+"""
+Trabajo TCP - IMC Remoto (Servidor)
+Autor: [Tu nombre]
+Código: 1005326839
+Descripción:
+    Este servidor TCP recibe datos enviados por el cliente (sexo, edad, peso y altura),
+    calcula el Índice de Masa Corporal (IMC) y devuelve la clasificación correspondiente.
+    El servidor permanece escuchando conexiones entrantes de manera continua.
+"""
+
+import socket      # Librería para comunicación de red
+import threading   # Permite manejar múltiples clientes al mismo tiempo
+
+# -------------------------------------------------------------
+# Función: calcular_imc
+# Descripción:
+#   Calcula el IMC con la fórmula peso / altura² y devuelve
+#   tanto el valor numérico como la clasificación según Tua Saúde.
+# -------------------------------------------------------------
+def calcular_imc(peso, altura):
+    imc = peso / (altura ** 2)
+
+    # Clasificación del IMC según rangos oficiales
+    if imc < 18.5:
+        estado = "Bajo peso"
+    elif 18.5 <= imc < 24.9:
+        estado = "Normal"
+    elif 25 <= imc < 29.9:
+        estado = "Sobrepeso"
+    else:
+        estado = "Obesidad"
+
+    return imc, estado
+
+
+# -------------------------------------------------------------
+# Función: manejar_cliente
+# Descripción:
+#   Se ejecuta cada vez que un cliente se conecta al servidor.
+#   Recibe los datos, calcula el IMC y devuelve el resultado.
+# -------------------------------------------------------------
+def manejar_cliente(conn, addr):
+    print(f"[+] Conexión establecida con {addr}")
+
+    # Recibir los datos enviados por el cliente
+    data = conn.recv(1024).decode('utf-8')
+    sexo, edad, peso, altura = data.split(',')
+
+    # Conversión de tipos de datos
+    peso = float(peso)
+    altura = float(altura)
+
+    # Calcular IMC y estado
+    imc, estado = calcular_imc(peso, altura)
+
+    # Preparar respuesta para enviar al cliente
+    respuesta = (
+        f"Sexo: {sexo}\n"
+        f"Edad: {edad}\n"
+        f"IMC: {imc:.2f}\n"
+        f"Estado: {estado}"
+    )
+
+    # Enviar la respuesta al cliente
+    conn.send(respuesta.encode('utf-8'))
+
+    # Cerrar conexión
+    conn.close()
+    print(f"[-] Conexión cerrada con {addr}")
+
+
+# -------------------------------------------------------------
+# Función principal: iniciar_servidor
+# Descripción:
+#   Configura el socket TCP, escucha conexiones y crea un hilo
+#   para cada cliente conectado.
+# -------------------------------------------------------------
+def iniciar_servidor():
+    host = '0.0.0.0'   # Escucha en todas las interfaces de red
+    port = 5000        # Puerto TCP de comunicación
+
+    # Crear el socket del servidor
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.bind((host, port))
+    server.listen(5)
+
+    print(f"[*] Servidor TCP escuchando en {host}:{port}")
+
+    # Bucle principal: aceptar clientes de manera continua
+    while True:
+        conn, addr = server.accept()
+        hilo = threading.Thread(target=manejar_cliente, args=(conn, addr))
+        hilo.start()  # Se crea un hilo por cada cliente conectado
+
+
+# -------------------------------------------------------------
+# Punto de entrada del programa
+# -------------------------------------------------------------
+if __name__ == "__main__":
+    iniciar_servidor()
+
+
+"""
+Trabajo TCP - IMC Remoto (Cliente)
+Autor: [Tu nombre]
+Código: 1005326839
+Descripción:
+    El cliente recopila los datos del usuario (sexo, edad, peso, altura),
+    se conecta al servidor TCP, envía los datos, recibe el resultado
+    del IMC calculado y lo muestra por pantalla.
+"""
+
+import socket  # Librería para crear conexiones TCP/IP
+
+# -------------------------------------------------------------
+# Función principal del cliente
+# -------------------------------------------------------------
+def main():
+    # Solicitar al usuario la IP del servidor (misma red)
+    host = input("Ingrese la IP del servidor: ")
+
+    # Puerto configurado en el servidor (debe ser igual)
+    port = 5000
+
+    # Solicitar los datos personales
+    sexo = input("Sexo (M/F): ")
+    edad = input("Edad: ")
+    peso = input("Peso (kg): ")
+    altura = input("Altura (m): ")
+
+    # Preparar los datos en formato CSV
+    data = f"{sexo},{edad},{peso},{altura}"
+
+    # Crear socket TCP
+    client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+
+    # Intentar conexión con el servidor
+    print(f"[*] Conectando al servidor {host}:{port} ...")
+    client.connect((host, port))
+    print("[+] Conexión establecida correctamente.")
+
+    # Enviar los datos al servidor
+    client.send(data.encode('utf-8'))
+    print("[>] Datos enviados al servidor. Esperando respuesta...")
+
+    # Esperar y recibir la respuesta del servidor
+    respuesta = client.recv(1024).decode('utf-8')
+
+    # Mostrar la respuesta en pantalla
+    print("\n--- Resultado recibido del servidor ---")
+    print(respuesta)
+
+    # Cerrar conexión
+    client.close()
+    print("[-] Conexión cerrada. Fin del programa.")
+
+
+# -------------------------------------------------------------
+# Punto de entrada del programa
+# -------------------------------------------------------------
+if __name__ == "__main__":
+    main()
